@@ -1,0 +1,131 @@
+═══════════════════════════════════════════════════════
+  R6S External Cheat — Build Instructions
+═══════════════════════════════════════════════════════
+
+PREREQUISITES:
+  - Visual Studio 2022 (Community or higher)
+  - Windows SDK (10.0.22621 or later)
+  - Windows Driver Kit (WDK) — for kernel driver only
+  - CMake 3.16+
+  - ImGui (see step 1)
+
+═══════════════════════════════════════════════════════
+
+STEP 1: Download ImGui
+
+  Clone or download ImGui into client/imgui/:
+
+    cd client
+    git clone https://github.com/ocornut/imgui.git imgui
+
+  You need these files in client/imgui/:
+    imgui.h, imgui.cpp, imgui_draw.cpp, imgui_tables.cpp,
+    imgui_widgets.cpp, imgui_internal.h, imstb_*.h,
+    backends/imgui_impl_win32.h, backends/imgui_impl_win32.cpp,
+    backends/imgui_impl_dx11.h, backends/imgui_impl_dx11.cpp
+
+  Copy the backend files from backends/ to the imgui/ root,
+  or adjust include paths.
+
+═══════════════════════════════════════════════════════
+
+STEP 2: Build Client + Mapper (CMake)
+
+  mkdir build && cd build
+  cmake .. -G "Visual Studio 17 2022" -A x64
+  cmake --build . --config Release
+
+  This produces:
+    - r6s_client.exe (the main cheat overlay)
+    - r6s_mapper.exe (kernel driver loader)
+
+═══════════════════════════════════════════════════════
+
+STEP 3: Build Kernel Driver (WDK)
+
+  The driver must be built separately with WDK.
+
+  Option A: Visual Studio
+    - Create a new "Empty WDM Driver" project
+    - Add driver/entry.cpp and driver/memory.cpp
+    - Set configuration to x64 Release
+    - Build -> outputs driver.sys
+
+  Option B: Command line with WDK
+    - Use the WDK build environment (msbuild or build.exe)
+    - Ensure _KERNEL_MODE is defined
+
+  Driver settings:
+    - Platform: x64
+    - Configuration: Kernel Mode Driver
+    - C++ Exceptions: Disabled (/kernel)
+    - Entry point: DriverEntry
+    - No CRT dependency
+    - Include path: ../shared
+
+═══════════════════════════════════════════════════════
+
+STEP 4: Obtain iqvw64e.sys
+
+  The Intel Network Adapter Diagnostic Driver (iqvw64e.sys)
+  is the vulnerable signed driver used for kernel mapping.
+
+  Find it from:
+    - Intel driver packages (older versions)
+    - GitHub repos with kdmapper
+    - Known hash: google "iqvw64e.sys SHA256"
+
+  Place it in the same directory as r6s_mapper.exe.
+
+═══════════════════════════════════════════════════════
+
+STEP 5: Run
+
+  1. Disable Secure Boot in BIOS (if enabled)
+     - Some systems need this for unsigned driver loading
+
+  2. Run r6s_mapper.exe AS ADMINISTRATOR
+     - This loads the kernel driver
+     - Wait for "Driver mapped successfully"
+
+  3. Launch Rainbow Six Siege
+
+  4. Run r6s_client.exe
+     - Connects to driver
+     - Attaches to game
+     - Creates overlay
+
+  5. Press INSERT to open the cheat menu
+     Press END to panic quit
+
+═══════════════════════════════════════════════════════
+
+UPDATING OFFSETS:
+
+  Game offsets change with each R6S patch.
+  Update client/offsets.h with new values.
+
+  Sources:
+    - Reverse engineer with IDA/Ghidra + ReClass.NET
+    - Community dumps (unknowncheats forums)
+    - Pattern scanning (implement in game.cpp for auto-update)
+
+  Key offsets to verify each patch:
+    - GAME_MANAGER (static pointer)
+    - ENTITY_LIST, ENTITY_COUNT
+    - PAWN position, skeleton, team
+    - CAMERA view matrix
+    - BONE_ARRAY
+
+═══════════════════════════════════════════════════════
+
+ANTI-DETECTION NOTES:
+
+  - Change DRIVER_DEVICE_NAME in shared/protocol.h each build
+  - Randomize the mapper's service name
+  - Compile with different optimization settings
+  - Strip debug symbols in release
+  - Consider VMProtect/Themida for client executable
+  - Don't screenshot-share with visible overlay
+
+═══════════════════════════════════════════════════════
